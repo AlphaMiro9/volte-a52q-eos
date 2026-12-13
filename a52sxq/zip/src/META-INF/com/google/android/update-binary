@@ -1,6 +1,6 @@
 #!/sbin/sh
 #
-# PhhIms VoLTE package for LineageOS on the Galaxy A52s 5G (a52sxq).
+# PhhIms VoLTE package for /e/OS on the Galaxy A52 4G (a52q).
 # Installs krazey/ims (me.phh.ims, a userspace SIP/IMS stack) as a privileged system
 # app plus the configuration it needs on this device. Mount logic follows MindTheGapps.
 #
@@ -9,8 +9,8 @@
 OUTFD="/proc/self/fd/$2"
 ZIP="$3"
 MODE="@MODE@"
-TARGET_DEVICE="a52sxq"
-TARGET_LINEAGE="@LINEAGE_VERSION@"   # major.minor, e.g. 24.0
+TARGET_DEVICE="a52q"
+TARGET_ANDROID="15"
 
 ui_print() {
   echo "ui_print $1" > "$OUTFD"
@@ -55,8 +55,8 @@ find_block() {
 }
 
 ui_print "*******************************"
-ui_print " PhhIms VoLTE for LineageOS"
-ui_print " Galaxy A52s 5G (a52sxq)  [$MODE]"
+ui_print " PhhIms VoLTE for /e/OS"
+ui_print " Galaxy A52 4G (a52q)  [$MODE]"
 ui_print "*******************************"
 
 rm -rf "$TMP"; mkdir -p "$TMP"
@@ -94,11 +94,9 @@ P=/product; [ -n "$PRODUCT_BLOCK" ] || P="$S/product"
 DEVICE=$(cat "$S/build.prop" "$P/etc/build.prop" 2>/dev/null | grep -m 1 '^ro.lineage.device=' | cut -d= -f2)
 VERSION=$(cat "$S/build.prop" "$P/etc/build.prop" 2>/dev/null | grep -m 1 '^ro.lineage.version=' | cut -d= -f2)
 [ "$DEVICE" = "$TARGET_DEVICE" ] || abort "this package is for $TARGET_DEVICE, found '${DEVICE:-not LineageOS}'"
-case "$VERSION" in
-  "$TARGET_LINEAGE"*) ;;
-  *) abort "this package is for LineageOS $TARGET_LINEAGE, found ${VERSION:-unknown}" ;;
-esac
-ui_print "  LineageOS $VERSION on $DEVICE"
+ANDROID=$(grep -m 1 '^ro.build.version.release=' "$S/build.prop" | cut -d= -f2)
+[ "$ANDROID" = "$TARGET_ANDROID" ] || abort "this package is for Android $TARGET_ANDROID, found ${ANDROID:-unknown}"
+ui_print "  /e/OS $VERSION on $DEVICE"
 
 # Files owned by this package, relative to $S ("product/..." resolves via the symlink).
 FILES=$(cat "$TMP/files.list")
@@ -111,8 +109,8 @@ if [ "$MODE" = "uninstall" ]; then
   for d in $(for f in $FILES; do case "$f" in priv-app/*/*|etc/phhims/*) dirname "$f";; esac; done | sort -u); do
     rmdir "$S/$d" 2>/dev/null
   done
-  rm -f "$S/addon.d/50-phhims.sh"
-  ui_print "Done. VoLTE removed; calls use 2G again."
+  rm -f "$S/addon.d/50-phhims.sh"; rmdir "$S/addon.d" 2>/dev/null
+  ui_print "Done. VoLTE removed."
   cleanup
   exit 0
 fi
@@ -147,13 +145,14 @@ for d in $DIRS; do
   touch -d "2037-12-31 00:00:00" "$d"
 done
 
-ui_print "Installing addon.d (survives $TARGET_LINEAGE updates)"
+ui_print "Installing addon.d (survives /e/OS updates of Android 15)"
+mkdir -p "$S/addon.d"; chown root:root "$S/addon.d"; chmod 0755 "$S/addon.d"; chcon u:object_r:system_file:s0 "$S/addon.d"
 {
   sed -n '1,/^@FILE_LIST@$/p' "$TMP/addon.d.template" | sed '$d'
   for f in $FILES; do echo "$f"; done
   sed -n '/^@FILE_LIST@$/,$p' "$TMP/addon.d.template" | sed '1d'
 } > "$S/addon.d/50-phhims.sh"
-chmod 0755 "$S/addon.d/50-phhims.sh"; chcon u:object_r:system_file:s0 "$S/addon.d/50-phhims.sh"
+chown root:root "$S/addon.d/50-phhims.sh"; chmod 0755 "$S/addon.d/50-phhims.sh"; chcon u:object_r:system_file:s0 "$S/addon.d/50-phhims.sh"
 
 ui_print "Applying sepolicy snippet"
 sh "$S/etc/phhims/phhims-sepolicy.sh" apply "$S" > "$TMP/sepolicy.log" 2>&1
@@ -169,8 +168,5 @@ fi
 sync
 ui_print "Done. First boot recompiles sepolicy (a few seconds longer)."
 ui_print "VoLTE registers after boot; check *#*#4636#*#* > Phone info."
-ui_print "Wi-Fi calling: once, via adb (no root needed):"
-ui_print "  adb shell appops set com.google.android.iwlan MANAGE_IPSEC_TUNNELS allow"
-ui_print "then enable Wi-Fi calling in the SIM settings."
 cleanup
 exit 0

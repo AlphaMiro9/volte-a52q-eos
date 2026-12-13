@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Builds the PhhIms VoLTE recovery zips (install + uninstall) for LineageOS a52sxq.
-# See a52sxq/README.md. Prerequisites:
+# Builds the PhhIms VoLTE recovery zips (install + uninstall) for /e/OS (Android 15) on the Galaxy A52 4G (a52q).
+# See a52q/README.md. Prerequisites:
 #   a52sxq/tools/pull-device-framework.sh   (once per LineageOS build, phone via adb)
 #   a52sxq/tools/make-local-sdk.sh          (once)
 set -euo pipefail
@@ -8,7 +8,6 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../.." && pwd)
 PLATFORM_JAR=${PLATFORM_JAR:-$REPO/a52sxq/platform/platform-api.jar}
-LINEAGE_VERSION=${LINEAGE_VERSION:-24.0}
 JAVA_HOME=${JAVA_HOME:?set JAVA_HOME to a JDK 17 (Gradle 8.2 does not run on JDK 21)}
 SDK=$REPO/sdk                      # project-local SDK from make-local-sdk.sh
 BT=${BUILD_TOOLS:-$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)}
@@ -26,7 +25,7 @@ if [ ! -f "$KEYSTORE" ]; then
   head -c 24 /dev/urandom | base64 | tr -d '/+=' > "$KEYPASS_FILE"; chmod 600 "$KEYPASS_FILE"
   "$JAVA_HOME/bin/keytool" -genkeypair -keystore "$KEYSTORE" -storepass "$(cat "$KEYPASS_FILE")" \
     -keypass "$(cat "$KEYPASS_FILE")" -alias phhims -keyalg RSA -keysize 4096 -validity 10000 \
-    -dname "CN=PhhIms a52sxq VoLTE package"
+    -dname "CN=PhhIms a52q VoLTE package"
   chmod 600 "$KEYSTORE"
 fi
 
@@ -50,18 +49,6 @@ VERSION_NAME=$("$BT/aapt2" dump badging "$APK" | sed -n "s/.*versionName='\([^']
 mkdir -p "$STAGE/system/priv-app/PhhIms"
 sign "$APK" "$STAGE/system/priv-app/PhhIms/PhhIms.apk"
 
-echo "== Wi-Fi calling apps (AOSP Iwlan + QNS, see a52sxq/vowifi)"
-VW=$REPO/a52sxq/vowifi
-[ -d "$VW/aosp/iwlan" ] || "$VW/fetch-aosp.sh"
-[ -d "$VW/sdk/platforms/android-33" ] || { echo "missing $VW/sdk: run a52sxq/tools/make-vowifi-sdk.sh"; exit 1; }
-( cd "$REPO" && JAVA_HOME="$JAVA_HOME" ANDROID_HOME="$VW/sdk" ./gradlew --no-daemon -q -p a52sxq/vowifi \
-    :iwlan:assembleRelease :qns:assembleRelease )
-mkdir -p "$STAGE/system/priv-app/Iwlan" "$STAGE/system/priv-app/QualifiedNetworksService"
-sign "$VW/iwlan/build/outputs/apk/release/iwlan-release-unsigned.apk" \
-    "$STAGE/system/priv-app/Iwlan/Iwlan.apk"
-sign "$VW/qns/build/outputs/apk/release/qns-release-unsigned.apk" \
-    "$STAGE/system/priv-app/QualifiedNetworksService/QualifiedNetworksService.apk"
-
 echo "== overlays"
 for o in framework:PhhImsFrameworkOverlay phone:PhhImsPhoneOverlay; do
   dir=${o%%:*}; name=${o##*:}; w=$OUT/build-$dir
@@ -82,7 +69,7 @@ cat "$STAGE/files.list"
 make_zip() {  # make_zip <mode> <zipname>
   local mode=$1 zip=$OUT/$2 w=$OUT/zip-$1
   rm -rf "$w" "$zip"; mkdir -p "$w/META-INF/com/google/android"
-  sed -e "s/@MODE@/$mode/" -e "s/@LINEAGE_VERSION@/$LINEAGE_VERSION/" \
+  sed -e "s/@MODE@/$mode/" \
       "$HERE/src/META-INF/com/google/android/update-binary" > "$w/META-INF/com/google/android/update-binary"
   echo "# Dummy file; update-binary is a shell script." > "$w/META-INF/com/google/android/updater-script"
   cp "$STAGE/files.list" "$w/"
@@ -93,6 +80,5 @@ make_zip() {  # make_zip <mode> <zipname>
   echo "built $zip ($(du -h "$zip" | cut -f1))"
 }
 
-STAMP=$(date +%Y%m%d)
-make_zip install   "PhhIms-VoLTE-a52sxq-lineage-$LINEAGE_VERSION-$VERSION_NAME-$STAMP.zip"
-make_zip uninstall "PhhIms-VoLTE-a52sxq-lineage-$LINEAGE_VERSION-uninstall.zip"
+make_zip install   "VoLTE-A52-installieren.zip"
+make_zip uninstall "VoLTE-A52-entfernen.zip"

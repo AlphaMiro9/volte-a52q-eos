@@ -3,10 +3,9 @@
 # ADDOND_VERSION=3
 #
 # /system/addon.d/50-phhims.sh
-# PhhIms VoLTE package for LineageOS a52sxq: keeps the IMS app, its configuration and
-# its sepolicy snippet across LineageOS updates of the same major.minor version.
-# backuptool refuses to restore across major versions (check_prereq), which is
-# intended: the app is built against this Android version's telephony internals.
+# PhhIms VoLTE package for /e/OS a52q: keeps the IMS app, its configuration and its
+# sepolicy snippet across /e/OS updates of the same Android version. backuptool skips
+# updates to another Android version, which is intended: the app must be rebuilt then.
 #
 
 . /tmp/backuptool.functions
@@ -17,9 +16,19 @@ cat <<EOF
 EOF
 }
 
-# Sepolicy snippet stored next to this script, re-applied after the update replaced
-# the policy files (see phhims-sepolicy.sh).
 SEPOLICY_TOOL=$S/etc/phhims/phhims-sepolicy.sh
+
+# An unresolved name in the snippet would stop the phone from booting.
+policy_compatible() {
+  local cil="$S/etc/selinux/plat_sepolicy.cil"
+  [ -f "$cil" ] || return 1
+  for t in priv_app property_socket init; do
+    grep -q "^(type $t)\$" "$cil" || return 1
+  done
+  for a in property_type system_property_type; do
+    grep -q "^(typeattribute $a)\$" "$cil" || return 1
+  done
+}
 
 case "$1" in
   backup)
@@ -34,21 +43,17 @@ case "$1" in
       [ -f "$C/$S/$FILE" ] && restore_file $S/"$FILE" "$R"
     done
   ;;
-  pre-backup)
-    # Stub
-  ;;
-  post-backup)
-    # Stub
-  ;;
-  pre-restore)
-    # Stub
-  ;;
   post-restore)
-    # Without the snippet the app cannot signal calls to the audio HAL: in that case
-    # do not make it the IMS service, calls then use 2G as on a stock LineageOS build.
-    if ! { [ -f "$SEPOLICY_TOOL" ] && sh "$SEPOLICY_TOOL" apply "$S"; }; then
-      echo "PhhIms: sepolicy re-apply failed, disabling VoLTE"
-      rm -f "$S/product/overlay/PhhImsPhoneOverlay.apk"
+    for d in $S/priv-app/PhhIms $S/etc/phhims; do
+      [ -d "$d" ] || continue
+      chown root:root "$d"; chmod 0755 "$d"; chcon u:object_r:system_file:s0 "$d"
+      touch -d "2037-12-31 00:00:00" "$d"
+    done
+    # Without the snippet the app cannot signal calls to the audio HAL: do not make it
+    # the IMS service then. The phone still boots, only VoLTE is off.
+    if ! { [ -f "$SEPOLICY_TOOL" ] && policy_compatible && sh "$SEPOLICY_TOOL" apply "$S"; }; then
+      echo "PhhIms: policy not compatible, disabling VoLTE"
+      rm -f "$S/product/overlay/PhhImsPhoneOverlay.apk" "$S/product/overlay/PhhImsFrameworkOverlay.apk"
     fi
   ;;
 esac

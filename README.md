@@ -1,8 +1,8 @@
-> **This is the `a52sxq` branch:** VoLTE and Wi-Fi calling for the Galaxy A52s 5G on an official
-> LineageOS 24.0 build, installed as a recovery zip. See
-> **[a52sxq/README.md](a52sxq/README.md)** for installation, how it works and what to be
-> careful about. The upstream project is [krazey/ims](https://github.com/krazey/ims);
-> its README follows unchanged.
+> **This fork: VoLTE for the Galaxy A52 4G (a52q) on /e/OS with Android 15**, installed as a
+> recovery zip. **It does not support emergency calls.** Read [a52q/README.md](a52q/README.md)
+> ([Deutsch](a52q/README.de.md)) first. It is based on
+> [pheineke/ims-a52sxq](https://github.com/pheineke/ims-a52sxq) and
+> [krazey/ims](https://github.com/krazey/ims), whose README follows unchanged.
 
 # PhhIms - VoLTE/VoWiFi for LineageOS on Samsung devices
 
