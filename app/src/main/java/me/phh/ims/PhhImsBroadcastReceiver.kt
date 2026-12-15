@@ -5,7 +5,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.telephony.Rlog
-import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -33,18 +32,20 @@ class PhhImsBroadcastReceiver : BroadcastReceiver() {
         // Re-arm alarm.
         imsService.armPeriodicRegisterAlarm()
 
-        CoroutineScope(Dispatchers.IO).launch {
-            val sipHandlers = imsService.getActiveSipHandlers()
+        // Done before onReceive returns: afterwards the CPU may go back to sleep. Handlers that are not
+        // registered are left out, their reconnect is already under way and they may have no socket.
+        val sipHandlers = imsService.getActiveSipHandlers().filter { it.beginPeriodicRegister() }
 
+        CoroutineScope(Dispatchers.IO).launch {
             if (sipHandlers.isEmpty()) {
-                Rlog.d(TAG, "Periodic REGISTER skipped: no active SipHandler")
+                Rlog.d(TAG, "Periodic REGISTER skipped: no registered SipHandler")
                 return@launch
             }
 
             sipHandlers.forEach { sipHandler ->
                 try {
                     sipHandler.register()
-                } catch (e: IOException) {
+                } catch (e: Exception) {
                     Rlog.w(TAG, "Periodic REGISTER failed; requesting controlled reconnect", e)
                     sipHandler.recoverAfterPeriodicRegisterFailure(e)
                 }

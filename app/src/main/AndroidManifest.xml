@@ -44,6 +44,8 @@
         </intent-filter>
       </service>
     </application>
-    <protected-broadcast android:name="me.phh.ims.ALARM_PERIODIC_REGISTER" />
+    <!-- a52q: not a protected-broadcast. Only system uids may send those, and this app runs under its
+         own uid, so the platform dropped the alarm and the registration was never refreshed. The
+         receiver is not exported, which already keeps other apps from sending it. -->
 
 </manifest>

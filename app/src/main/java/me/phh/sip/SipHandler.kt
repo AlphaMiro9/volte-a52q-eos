@@ -39,6 +39,10 @@ class SipHandler(
         private const val INCOMING_ACCEPT_IMS_ACCESS_CHANGE_GUARD_MS = 1_200L
         private const val REGISTER_REFRESH_RETRY_RESPONSE_TIMEOUT_MS = 15_000L
         private const val REGISTER_REFRESH_RETRY_WAKE_LOCK_GRACE_MS = 1_000L
+        private const val PERIODIC_REGISTER_RESPONSE_TIMEOUT_MS = 20_000L
+
+        // Covers the reconnect that follows an unanswered REGISTER.
+        private const val PERIODIC_REGISTER_WAKE_LOCK_GRACE_MS = 30_000L
     }
 
     val myHandler = Handler(HandlerThread("PhhMmTelFeature").apply { start() }.looper)
@@ -238,6 +242,15 @@ class SipHandler(
         ctxt.getSystemService(PowerManager::class.java).newWakeLock(
             PowerManager.PARTIAL_WAKE_LOCK,
             "$TAG:RegisterRefreshRetry",
+        ).apply {
+            setReferenceCounted(false)
+        }
+    }
+    private val registerResponseCounter = AtomicInteger(0)
+    private val periodicRegisterWakeLock by lazy {
+        ctxt.getSystemService(PowerManager::class.java).newWakeLock(
+            PowerManager.PARTIAL_WAKE_LOCK,
+            "$TAG:PeriodicRegister",
         ).apply {
             setReferenceCounted(false)
         }
@@ -1836,6 +1849,41 @@ fun onWfcDisabled(reason: String) {
     }
 
 
+    /**
+     * Keeps the CPU awake for a periodic REGISTER and reconnects if nothing answers it. Over UDP a
+     * lost REGISTER raises no error, so the registration would expire while Android still shows it.
+     */
+    fun beginPeriodicRegister(): Boolean {
+        if (!imsReady) {
+            Rlog.d(TAG, "Periodic REGISTER skipped: IMS is not registered")
+            return false
+        }
+        try {
+            periodicRegisterWakeLock.acquire(
+                PERIODIC_REGISTER_RESPONSE_TIMEOUT_MS + PERIODIC_REGISTER_WAKE_LOCK_GRACE_MS,
+            )
+        } catch (t: Throwable) {
+            Rlog.w(TAG, "Could not hold CPU awake for periodic REGISTER", t)
+        }
+        val responsesBefore = registerResponseCounter.get()
+        myHandler.postDelayed(
+            {
+                if (registerResponseCounter.get() != responsesBefore) {
+                    Rlog.d(TAG, "Periodic REGISTER was answered")
+                } else if (imsReady) {
+                    recoverAfterPeriodicRegisterFailure(
+                        IOException(
+                            "Periodic REGISTER received no response within " +
+                                "${PERIODIC_REGISTER_RESPONSE_TIMEOUT_MS}ms",
+                        ),
+                    )
+                }
+            },
+            PERIODIC_REGISTER_RESPONSE_TIMEOUT_MS,
+        )
+        return true
+    }
+
     fun recoverAfterPeriodicRegisterFailure(t: Throwable) {
         val reason = "periodic REGISTER failed: ${t.javaClass.simpleName}"
         Rlog.w(TAG, "$reason; scheduling controlled IMS reconnect", t)
@@ -3293,6 +3341,8 @@ fun onWfcDisabled(reason: String) {
     }
 
     fun registerCallback(response: SipResponse): Boolean {
+        registerResponseCounter.incrementAndGet()
+        Rlog.d(TAG, "REGISTER response ${response.statusCode}")
         when (
             SipRegisterRefreshResponsePolicy.action(
                 statusCode = response.statusCode,

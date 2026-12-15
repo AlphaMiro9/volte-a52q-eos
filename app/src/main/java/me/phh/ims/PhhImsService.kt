@@ -47,7 +47,7 @@ class PhhImsService : ImsService() {
     }
 
     private fun periodicRegisterPendingIntent(): PendingIntent {
-        val intent = Intent(receiver.ALARM_PERIODIC_REGISTER)
+        val intent = Intent(receiver.ALARM_PERIODIC_REGISTER).setPackage(packageName)
         return PendingIntent.getBroadcast(
             this,
             0,
