@@ -30,7 +30,10 @@ LineageOS or stock firmware.
 ## Limits
 
 - No emergency calls, no Wi-Fi calling, no video or conference calls.
-- SMS over IMS, call waiting, calls abroad and long-term stability are not tested.
+- SMS over IMS, call waiting and calls abroad are not tested.
+- Use package `1.0-a52q-2` or newer. In the first test release the phone stopped renewing its registration,
+  so incoming calls went to voicemail after a while. The fixed package has been in daily use on one phone
+  since 15 December 2026; longer use is not tested.
 - The app logs phone numbers, the IMSI and the IMEI. Never post raw `logcat` output.
 
 ## Install

@@ -31,7 +31,10 @@ Sicherheitsregeln nicht vorab. Installiere es auf nichts anderem. Nicht geeignet
 ## Einschränkungen
 
 - Keine Notrufe, keine Anrufe über WLAN, keine Video- oder Konferenzanrufe.
-- Nicht getestet: SMS über VoLTE, Anklopfen, Anrufe im Ausland und der Betrieb über längere Zeit.
+- Nicht getestet: SMS über VoLTE, Anklopfen und Anrufe im Ausland.
+- Nimm Paket `1.0-a52q-2` oder neuer. In der ersten Testversion erneuerte das Handy seine Anmeldung nicht,
+  eingehende Anrufe landeten nach einiger Zeit auf der Combox. Das reparierte Paket läuft seit dem
+  15. Dezember 2026 auf einem Handy im Alltag; längerer Betrieb ist nicht getestet.
 - Die App schreibt Telefonnummern, IMSI und IMEI ins Protokoll. Veröffentliche nie ein unbearbeitetes
   `logcat`.
 
